@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Hashi Bridges Puzzle</title>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+  :root{
+    --paper:#f7f3ea; --paper2:#fffdf7; --ink:#232733; --ink-soft:#4c5265;
+    --line:#d8d2c2; --accent:#31518f; --accent-soft:#e3e9f4;
+    --good:#2f6b4f; --good-soft:#e2efe7; --bad:#b23a2a; --bad-soft:#f7e3de;
+    --gold:#a97b16; --card-border:#e0dac9;
+    --shadow:0 2px 10px rgba(35,39,51,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#14161c; --paper2:#1d2029; --ink:#ece7da; --ink-soft:#b6bccd;
+      --line:#333847; --accent:#8fb0e8; --accent-soft:#26314a;
+      --good:#7fc79e; --good-soft:#1e3329; --bad:#ef9a8a; --bad-soft:#3d2420;
+      --gold:#e3b959; --card-border:#333847;
+      --shadow:0 2px 10px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;}
+  button,[role="button"],select,input{min-height:44px;}
+  button{
+    font:inherit; cursor:pointer; border-radius:12px; border:1.5px solid var(--ink);
+    background:var(--paper2); color:var(--ink); padding:10px 16px; font-weight:600;
+  }
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--ink); color:var(--paper2); border-color:var(--ink);}
+  button.ghost{border-color:var(--line); background:transparent; color:var(--ink-soft); font-weight:500;}
+  button:disabled{opacity:.45; cursor:default;}
+  .wrap{max-width:560px; margin:0 auto; padding:18px 16px 40px;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;}
+  .langbtn{min-height:40px; padding:6px 14px; border-radius:999px; font-size:.95rem;}
+  .brand{text-align:center; padding:14px 0 4px;}
+  .brand h1{font-size:2.15rem; margin:0 0 4px; letter-spacing:.01em;}
+  .brand p{margin:0; color:var(--ink-soft); font-size:1rem;}
+  .rule{height:2px; background:var(--ink); margin:16px 0 4px; position:relative;}
+  .rule::after{content:""; position:absolute; left:0; right:0; top:4px; height:1px; background:var(--ink); opacity:.55;}
+  .card{
+    background:var(--paper2); border:1px solid var(--card-border); border-radius:16px;
+    box-shadow:var(--shadow); padding:18px; margin-top:16px;
+  }
+  .card h2{margin:0 0 10px; font-size:1.3rem;}
+  .card h3{margin:0 0 8px; font-size:1.08rem;}
+  .card p{line-height:1.55; margin:0 0 10px;}
+  .card ul{margin:0; padding-inline-start:22px; line-height:1.6;}
+  .diff-grid{display:grid; gap:12px; margin-top:6px;}
+  .diff-btn{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    width:100%; text-align:start; padding:16px 18px; border-radius:16px;
+  }
+  .diff-btn .dname{font-size:1.2rem; font-weight:700;}
+  .diff-btn .ddesc{display:block; font-size:.88rem; color:var(--ink-soft); font-weight:500; margin-top:2px;}
+  .diff-btn .dbest{font-size:.85rem; color:var(--gold); font-weight:700; white-space:nowrap;}
+  .daily-btn{border-color:var(--gold); border-width:2px;}
+  .row-btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;}
+  .row-btns button{flex:1 1 140px;}
+  .nick-row{display:flex; gap:10px; align-items:center; margin-top:6px;}
+  .nick-row label{font-weight:600; white-space:nowrap;}
+  .nick-row input{
+    flex:1; font:inherit; padding:10px 12px; border-radius:10px;
+    border:1.5px solid var(--line); background:var(--paper); color:var(--ink); min-width:0;
+  }
+  .stats-line{display:flex; gap:14px; flex-wrap:wrap; color:var(--ink-soft); font-size:.95rem; margin-top:10px;}
+  .stats-line b{color:var(--ink);}
+  .screen{display:none;}
+  .screen.active{display:block;}
+  .backbtn{min-height:40px; padding:6px 14px;}
+  .game-head{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-top:8px;}
+  .game-head h2{margin:0; font-size:1.35rem;}
+  .hud{display:flex; gap:10px; margin:12px 0;}
+  .hud .cell{
+    flex:1; background:var(--paper2); border:1px solid var(--card-border); border-radius:12px;
+    padding:8px 6px; text-align:center; box-shadow:var(--shadow);
+  }
+  .hud .cell .v{font-size:1.15rem; font-weight:700; font-variant-numeric:tabular-nums;}
+  .hud .cell .k{font-size:.75rem; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.06em;}
+  [dir="rtl"] .hud .cell .k{letter-spacing:0;}
+  .board-wrap{
+    background:var(--paper2); border:1px solid var(--card-border); border-radius:16px;
+    box-shadow:var(--shadow); padding:10px; touch-action:manipulation;
+  }
+  .board-wrap svg{width:100%; height:auto; display:block;}
+  .msg{min-height:1.5em; text-align:center; color:var(--ink-soft); margin:10px 2px 2px; font-size:.98rem;}
+  .msg.err{color:var(--bad); font-weight:600;}
+  .msg.ok{color:var(--good); font-weight:600;}
+  .controls{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px;}
+  .controls button{padding:10px 6px; font-size:.98rem;}
+  .controls2{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
+  .island-txt{font-family:Georgia,serif; font-weight:700; pointer-events:none;}
+  .result-big{font-size:2.4rem; text-align:center; margin:6px 0; font-variant-numeric:tabular-nums;}
+  .center{text-align:center;}
+  table.lb{width:100%; border-collapse:collapse; font-size:.98rem;}
+  table.lb th, table.lb td{padding:9px 6px; border-bottom:1px solid var(--line); text-align:start;}
+  table.lb th{color:var(--ink-soft); font-size:.8rem; text-transform:uppercase; letter-spacing:.05em;}
+  [dir="rtl"] table.lb th{letter-spacing:0;}
+  .empty-note{color:var(--ink-soft); text-align:center; padding:14px 0 4px;}
+  .disclaimer{
+    margin-top:18px; font-size:.85rem; color:var(--ink-soft); line-height:1.5;
+    border-top:1px dashed var(--line); padding-top:12px;
+  }
+  .howto-demo{display:flex; justify-content:center; padding:6px 0 2px;}
+  .toast{
+    position:fixed; left:50%; bottom:calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--paper2);
+    padding:12px 20px; border-radius:999px; font-weight:600; opacity:0; pointer-events:none;
+    transition:opacity .25s, transform .25s; z-index:50; max-width:88vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .shake{animation:shk .3s;}
+  @keyframes shk{25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+  @media (prefers-reduced-motion: reduce){ .shake{animation:none;} .toast{transition:none;} button:active{transform:none;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <div class="topbar">
+      <span id="pi-user" style="color:var(--ink-soft); font-size:.9rem;"></span>
+      <button class="langbtn" id="lang-toggle" type="button">العربية</button>
+    </div>
+    <div class="brand">
+      <h1 data-t="title">Hashi Bridges</h1>
+      <p data-t="tagline">Connect every island with bridges. A quiet puzzle of logic.</p>
+    </div>
+    <div class="rule"></div>
+
+    <div class="card">
+      <h2 data-t="howto">How to play</h2>
+      <div class="howto-demo" aria-hidden="true">
+        <svg width="190" height="150" viewBox="0 0 200 160">
+          <line x1="40" y1="35" x2="160" y2="35" stroke="var(--ink)" stroke-width="3"/>
+          <line x1="40" y1="66" x2="40" y2="124" stroke="var(--ink)" stroke-width="3"/>
+          <line x1="51" y1="66" x2="51" y2="124" stroke="var(--ink)" stroke-width="3"/>
+          <line x1="160" y1="66" x2="160" y2="124" stroke="var(--ink)" stroke-width="3"/>
+          <line x1="40" y1="125" x2="160" y2="125" stroke="var(--ink)" stroke-width="3"/>
+          <g font-family="Georgia,serif" font-weight="700" font-size="19" text-anchor="middle">
+            <circle cx="40" cy="40" r="21" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/><text x="40" y="47" fill="var(--ink)">3</text>
+            <circle cx="160" cy="40" r="21" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/><text x="160" y="47" fill="var(--ink)">2</text>
+            <circle cx="40" cy="120" r="21" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/><text x="40" y="127" fill="var(--ink)">3</text>
+            <circle cx="160" cy="120" r="21" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/><text x="160" y="127" fill="var(--ink)">2</text>
+          </g>
+        </svg>
+      </div>
+      <ul>
+        <li data-t="rule1">Tap an island, then tap a neighbour in the same row or column to add a bridge. Tap again for a double bridge, once more to remove it.</li>
+        <li data-t="rule2">The number on each island is exactly how many bridge ends it needs.</li>
+        <li data-t="rule3">Bridges run only horizontally or vertically, and they never cross.</li>
+        <li data-t="rule4">Finish when every number is met and all islands form one connected network.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 data-t="choose">Choose a puzzle</h2>
+      <div class="diff-grid">
+        <button class="diff-btn" type="button" data-diff="easy">
+          <span><span class="dname" data-t="easy">Easy</span><span class="ddesc" data-t="easyD">7 × 7 · a gentle warm-up</span></span>
+          <span class="dbest" id="best-easy"></span>
+        </button>
+        <button class="diff-btn" type="button" data-diff="medium">
+          <span><span class="dname" data-t="medium">Medium</span><span class="ddesc" data-t="mediumD">9 × 9 · a longer think</span></span>
+          <span class="dbest" id="best-medium"></span>
+        </button>
+        <button class="diff-btn" type="button" data-diff="hard">
+          <span><span class="dname" data-t="hard">Hard</span><span class="ddesc" data-t="hardD">10 × 10 · for patient builders</span></span>
+          <span class="dbest" id="best-hard"></span>
+        </button>
+        <button class="diff-btn daily-btn" type="button" id="daily-btn">
+          <span><span class="dname" data-t="daily">Daily Puzzle</span><span class="ddesc" id="daily-desc"></span></span>
+          <span class="dbest" id="daily-state"></span>
+        </button>
+      </div>
+      <div class="stats-line">
+        <span><span data-t="streak">Day streak</span>: <b id="stat-streak">0</b></span>
+        <span><span data-t="solved">Solved</span>: <b id="stat-solved">0</b></span>
+      </div>
+      <div class="nick-row">
+        <label for="nick" data-t="nickname">Nickname</label>
+        <input id="nick" type="text" maxlength="16" autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="row-btns">
+      <button type="button" id="go-leaderboard" data-t="leaderboard">Leaderboard</button>
+      <button type="button" id="go-about" data-t="about">About &amp; rules</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <button class="backbtn ghost" type="button" id="game-back">← <span data-t="back">Back</span></button>
+      <span id="game-diff-label" style="font-weight:700;"></span>
+    </div>
+    <div class="hud">
+      <div class="cell"><div class="v" id="hud-time">0:00</div><div class="k" data-t="time">Time</div></div>
+      <div class="cell"><div class="v" id="hud-moves">0</div><div class="k" data-t="moves">Moves</div></div>
+      <div class="cell"><div class="v" id="hud-left">0</div><div class="k" data-t="islandsLeft">Islands left</div></div>
+    </div>
+    <div class="board-wrap" id="board-wrap"><div id="board"></div></div>
+    <p class="msg" id="game-msg"></p>
+    <div class="controls">
+      <button type="button" id="btn-undo" data-t="undo">Undo</button>
+      <button type="button" id="btn-hint" data-t="hint">Hint</button>
+      <button type="button" id="btn-check" data-t="check">Check</button>
+    </div>
+    <div class="controls2">
+      <button type="button" class="ghost" id="btn-restart" data-t="restart">Restart</button>
+      <button type="button" class="ghost" id="btn-new" data-t="newPuzzle">New puzzle</button>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="screen-result" class="screen">
+    <div class="brand">
+      <h1 data-t="solvedTitle">Puzzle solved!</h1>
+      <p data-t="solvedSub">Every island connected, every number met.</p>
+    </div>
+    <div class="rule"></div>
+    <div class="card center">
+      <div class="k" data-t="yourTime" style="color:var(--ink-soft); text-transform:uppercase; letter-spacing:.06em; font-size:.8rem;">Your time</div>
+      <div class="result-big" id="res-time">0:00</div>
+      <p id="res-detail" style="color:var(--ink-soft);"></p>
+      <p id="res-best" style="font-weight:700; color:var(--gold);"></p>
+    </div>
+    <div class="row-btns">
+      <button type="button" class="primary" id="btn-next" data-t="nextPuzzle">Next puzzle</button>
+      <button type="button" id="btn-share" data-t="share">Share result</button>
+      <button type="button" class="ghost" id="btn-home2" data-t="home">Home</button>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="topbar">
+      <button class="backbtn ghost" type="button" data-home>← <span data-t="back">Back</span></button>
+      <span></span>
+    </div>
+    <div class="card">
+      <h2 data-t="leaderboard">Leaderboard</h2>
+      <p style="color:var(--ink-soft);" data-t="lbNote">Fastest solved times on this device.</p>
+      <div id="lb-body"></div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="screen-about" class="screen">
+    <div class="topbar">
+      <button class="backbtn ghost" type="button" data-home>← <span data-t="back">Back</span></button>
+      <span></span>
+    </div>
+    <div class="card">
+      <h2 data-t="aboutTitle">About Hashi</h2>
+      <p data-t="about1">Hashi (Hashiwokakero, “build bridges”) is a classic Japanese logic puzzle. You are given islands, each printed with a number, scattered on a grid.</p>
+      <h3 data-t="rulesTitle">The rules</h3>
+      <ul>
+        <li data-t="rule1">Tap an island, then tap a neighbour in the same row or column to add a bridge. Tap again for a double bridge, once more to remove it.</li>
+        <li data-t="rule2">The number on each island is exactly how many bridge ends it needs.</li>
+        <li data-t="rule3">Bridges run only horizontally or vertically, and they never cross.</li>
+        <li data-t="rule4">Finish when every number is met and all islands form one connected network.</li>
+        <li data-t="rule5">Between any two islands there can be at most two bridges.</li>
+      </ul>
+      <p data-t="about2" style="margin-top:12px;">Use Undo to step back, Hint when you are stuck, and Check to have your mistakes pointed out. The Daily Puzzle is the same for everyone each day — keep your streak alive.</p>
+      <p class="disclaimer">Independent community puzzle game. Not affiliated with, endorsed by, or connected to any company with a similar name.</p>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ============ Puzzle data (verified solvable: numbers match solution, no crossings, one network) ============ */
+var PUZZLES = {
+easy: [
+ {size:7, isl:[[0,1,2],[0,4,3],[2,1,3],[2,4,4],[4,1,4],[4,4,4],[6,1,2],[6,4,2]],
+  sol:{"0,1-0,4":1,"0,1-2,1":1,"0,4-2,4":2,"2,1-2,4":1,"2,1-4,1":1,"2,4-4,4":1,"4,1-4,4":2,"4,1-6,1":1,"4,4-6,4":1,"6,1-6,4":1}},
+ {size:7, isl:[[0,0,3],[0,3,3],[0,6,3],[3,0,4],[3,3,5],[3,6,4],[6,0,2],[6,3,5],[6,6,3]],
+  sol:{"0,0-0,3":1,"0,0-3,0":2,"0,3-0,6":1,"0,3-3,3":1,"0,6-3,6":2,"3,0-3,3":1,"3,0-6,0":1,"3,3-3,6":1,"3,3-6,3":2,"3,6-6,6":1,"6,0-6,3":1,"6,3-6,6":2}},
+ {size:7, isl:[[0,1,3],[0,5,2],[2,1,4],[2,5,4],[4,1,3],[4,3,2],[4,5,4],[6,1,3],[6,5,3]],
+  sol:{"0,1-0,5":1,"0,1-2,1":2,"0,5-2,5":1,"2,1-2,5":1,"2,1-4,1":1,"2,5-4,5":2,"4,1-4,3":1,"4,1-6,1":1,"4,3-4,5":1,"4,5-6,5":1,"6,1-6,5":2}}
+],
+medium: [
+ {size:9, isl:[[0,0,3],[0,3,4],[0,6,4],[0,8,2],[2,0,4],[2,3,3],[2,6,3],[3,3,4],[3,6,4],[3,8,4],[5,0,4],[5,3,5],[5,6,4],[6,8,3],[8,0,3],[8,3,4],[8,6,4],[8,8,2]],
+  sol:{"0,0-0,3":2,"0,0-2,0":1,"0,3-0,6":1,"0,3-2,3":1,"0,6-0,8":1,"0,6-2,6":2,"0,8-3,8":1,"2,0-2,3":1,"2,0-5,0":2,"2,3-3,3":1,"2,6-3,6":1,"3,3-3,6":1,"3,3-5,3":2,"3,6-3,8":1,"3,6-5,6":1,"3,8-6,8":2,"5,0-5,3":1,"5,0-8,0":1,"5,3-8,3":1,"5,6-5,3":1,"5,6-8,6":2,"6,8-8,8":1,"8,0-8,3":2,"8,3-8,6":1,"8,6-8,8":1}},
+ {size:9, isl:[[0,0,3],[0,2,5],[0,5,4],[0,8,3],[2,0,4],[2,2,4],[2,5,4],[2,8,3],[5,0,4],[5,2,5],[5,5,4],[5,8,3],[8,0,3],[8,2,4],[8,5,2],[8,8,3]],
+  sol:{"0,0-0,2":2,"0,0-2,0":1,"0,2-0,5":1,"0,2-2,2":2,"0,5-0,8":1,"0,8-2,8":2,"2,0-2,2":1,"2,0-5,0":2,"2,2-5,2":1,"2,5-0,5":2,"2,5-2,8":1,"2,5-5,5":1,"5,0-5,2":1,"5,0-8,0":1,"5,2-5,5":2,"5,2-8,2":1,"5,5-5,8":1,"5,8-8,8":2,"8,0-8,2":2,"8,2-8,5":1,"8,5-8,8":1}},
+ {size:9, isl:[[0,0,3],[0,4,4],[0,8,3],[2,4,3],[3,0,4],[3,2,1],[3,8,3],[5,4,3],[6,0,4],[6,4,6],[6,8,4],[8,0,2],[8,4,5],[8,8,3]],
+  sol:{"0,0-0,4":1,"0,0-3,0":2,"0,4-0,8":2,"0,4-2,4":1,"0,8-3,8":1,"3,0-6,0":1,"3,8-6,8":2,"2,4-5,4":2,"6,0-6,4":2,"6,0-8,0":1,"6,8-8,8":1,"6,8-6,4":1,"5,4-6,4":1,"6,4-8,4":2,"8,0-8,4":1,"8,4-8,8":2,"3,0-3,2":1}}
+],
+hard: [
+ {size:10, isl:[[0,0,3],[0,2,4],[0,5,4],[0,7,5],[0,9,2],[2,0,4],[2,2,5],[2,5,5],[2,7,4],[2,9,2],[4,0,4],[4,2,4],[4,5,4],[4,7,5],[4,9,3],[6,0,4],[6,2,4],[6,5,4],[6,7,4],[6,9,3],[9,0,3],[9,2,4],[9,5,4],[9,7,3],[9,9,3]],
+  sol:{"0,0-0,2":2,"0,0-2,0":1,"0,2-0,5":1,"0,2-2,2":1,"0,5-0,7":2,"0,7-0,9":1,"0,7-2,7":2,"0,9-2,9":1,"2,0-2,2":1,"2,0-4,0":2,"2,2-4,2":1,"2,7-2,9":1,"2,7-4,7":1,"2,2-2,5":2,"2,5-0,5":1,"2,5-4,5":2,"4,0-4,2":1,"4,0-6,0":1,"4,2-6,2":2,"4,5-4,7":1,"4,5-6,5":1,"4,7-4,9":2,"4,7-6,7":1,"4,9-6,9":1,"6,0-6,2":1,"6,0-9,0":2,"6,2-9,2":1,"6,5-6,7":2,"6,5-9,5":1,"6,7-9,7":1,"6,9-9,9":2,"9,0-9,2":1,"9,2-9,5":2,"9,5-9,7":1,"9,7-9,9":1}},
+ {size:10, isl:[[0,0,3],[0,2,3],[0,4,5],[0,7,4],[0,9,3],[2,0,4],[2,2,4],[2,4,4],[2,7,4],[2,9,3],[4,0,4],[4,2,3],[4,4,4],[4,7,5],[4,9,3],[7,0,4],[7,2,5],[7,4,3],[7,7,3],[7,9,4],[9,0,2],[9,2,5],[9,4,4],[9,7,5],[9,9,3]],
+  sol:{"0,0-0,2":2,"0,0-2,0":1,"0,2-0,4":1,"0,4-2,4":2,"0,7-0,9":1,"0,7-2,7":1,"0,9-2,9":2,"2,0-2,2":1,"2,0-4,0":2,"2,2-2,4":2,"2,2-4,2":1,"2,7-2,9":1,"2,7-4,7":2,"4,0-4,2":1,"4,0-7,0":1,"4,2-4,4":1,"4,4-4,7":2,"4,4-7,4":1,"4,9-7,9":2,"4,9-4,7":1,"7,0-7,2":2,"7,0-9,0":1,"7,2-7,4":1,"7,2-9,2":2,"7,4-9,4":1,"7,7-7,9":1,"7,7-9,7":2,"7,9-9,9":1,"9,0-9,2":1,"9,2-9,4":2,"9,4-9,7":1,"9,7-9,9":2,"0,4-0,7":2}},
+ {size:10, isl:[[0,0,3],[0,3,4],[0,5,4],[0,7,4],[0,9,3],[2,0,5],[2,3,4],[2,5,4],[2,7,3],[2,9,3],[5,0,4],[5,3,4],[5,5,4],[5,7,3],[5,9,3],[7,0,4],[7,3,4],[7,5,3],[7,7,5],[7,9,2],[9,0,3],[9,3,4],[9,5,3],[9,7,5],[9,9,2]],
+  sol:{"0,0-0,3":1,"0,0-2,0":2,"0,3-0,5":2,"0,3-2,3":1,"0,5-0,7":1,"0,7-0,9":2,"0,7-2,7":1,"0,9-2,9":1,"2,0-2,3":2,"2,0-5,0":1,"2,3-5,3":1,"2,5-0,5":1,"2,5-2,7":2,"2,5-5,5":1,"2,9-5,9":2,"5,0-5,3":1,"5,0-7,0":2,"5,3-5,5":2,"5,5-5,7":1,"5,7-7,7":2,"5,9-7,9":1,"7,0-7,3":1,"7,0-9,0":1,"7,3-7,5":2,"7,3-9,3":1,"7,5-7,7":1,"7,7-9,7":2,"7,9-9,9":1,"9,0-9,3":2,"9,3-9,5":1,"9,5-9,7":2,"9,7-9,9":1}}
+]};
+
+/* ============ i18n ============ */
+var I18N = {
+en:{title:"Hashi Bridges",tagline:"Connect every island with bridges. A quiet puzzle of logic.",howto:"How to play",
+ rule1:"Tap an island, then tap a neighbour in the same row or column to add a bridge. Tap again for a double bridge, once more to remove it.",
+ rule2:"The number on each island is exactly how many bridge ends it needs.",
+ rule3:"Bridges run only horizontally or vertically, and they never cross.",
+ rule4:"Finish when every number is met and all islands form one connected network.",
+ rule5:"Between any two islands there can be at most two bridges.",
+ choose:"Choose a puzzle",easy:"Easy",medium:"Medium",hard:"Hard",easyD:"7 × 7 · a gentle warm-up",mediumD:"9 × 9 · a longer think",hardD:"10 × 10 · for patient builders",
+ daily:"Daily Puzzle",streak:"Day streak",solved:"Solved",nickname:"Nickname",leaderboard:"Leaderboard",about:"About & rules",
+ back:"Back",time:"Time",moves:"Moves",islandsLeft:"Islands left",undo:"Undo",hint:"Hint",check:"Check",restart:"Restart",newPuzzle:"New puzzle",
+ solvedTitle:"Puzzle solved!",solvedSub:"Every island connected, every number met.",yourTime:"Your time",nextPuzzle:"Next puzzle",share:"Share result",home:"Home",
+ lbNote:"Fastest solved times on this device.",aboutTitle:"About Hashi",
+ about1:"Hashi (Hashiwokakero, “build bridges”) is a classic Japanese logic puzzle. You are given islands, each printed with a number, scattered on a grid.",
+ rulesTitle:"The rules",
+ about2:"Use Undo to step back, Hint when you are stuck, and Check to have your mistakes pointed out. The Daily Puzzle is the same for everyone each day — keep your streak alive.",
+ dailyDone:"Done today ✓",dailyTodo:"One puzzle, same for everyone today",best:"Best",newBest:"New best time!",
+ tapNeighbour:"Now tap a neighbour island to build a bridge.",cantCross:"That bridge would cross another one.",notNeighbour:"Those islands cannot be connected directly.",
+ noMistakes:"No mistakes so far. Keep going.",mistakes:"mistake(s) highlighted in red.",hintUsed:"A bridge was added for you.",nothingToHint:"Nothing to hint — you are on the right track.",
+ notConnected:"All numbers are met, but the islands are not one network yet.",overIsland:"An island has too many bridges.",
+ shareText:"I solved a Hashi Bridges puzzle ({diff}) in {time}! 🌉",copied:"Result copied to clipboard.",player:"Player",
+ rank:"Rank",name:"Name",difficulty:"Difficulty",date:"Date",dailyLabel:"Daily",puzzleNo:"Puzzle"},
+ar:{title:"جسور هاشي",tagline:"صِل كل جزيرة بالجسور. لغز منطقي هادئ.",howto:"طريقة اللعب",
+ rule1:"اضغط على جزيرة، ثم اضغط على جزيرة مجاورة في نفس الصف أو العمود لبناء جسر. اضغط مرة أخرى لجسر مزدوج، ومرة ثالثة للإزالة.",
+ rule2:"الرقم على كل جزيرة هو بالضبط عدد أطراف الجسور التي تحتاجها.",
+ rule3:"الجسور أفقية أو عمودية فقط، ولا تتقاطع أبداً.",
+ rule4:"تنتهي اللعبة عندما تتحقق كل الأرقام وتشكل كل الجزر شبكة واحدة متصلة.",
+ rule5:"بين أي جزيرتين يمكن أن يوجد جسران على الأكثر.",
+ choose:"اختر لغزاً",easy:"سهل",medium:"متوسط",hard:"صعب",easyD:"٧ × ٧ · تسخين لطيف",mediumD:"٩ × ٩ · تفكير أطول",hardD:"١٠ × ١٠ · للبنّائين الصبورين",
+ daily:"لغز اليوم",streak:"أيام متتالية",solved:"تم حلها",nickname:"الاسم المستعار",leaderboard:"لوحة الصدارة",about:"حول اللعبة والقواعد",
+ back:"رجوع",time:"الوقت",moves:"الحركات",islandsLeft:"جزر متبقية",undo:"تراجع",hint:"تلميح",check:"تحقق",restart:"إعادة",newPuzzle:"لغز جديد",
+ solvedTitle:"تم حل اللغز!",solvedSub:"كل الجزر متصلة، وكل الأرقام تحققت.",yourTime:"وقتك",nextPuzzle:"اللغز التالي",share:"مشاركة النتيجة",home:"الرئيسية",
+ lbNote:"أسرع أوقات الحل على هذا الجهاز.",aboutTitle:"حول هاشي",
+ about1:"هاشي (هاشيووكاكيرو، «ابنِ الجسور») هو لغز منطقي ياباني كلاسيكي. تُعطى جزراً مطبوعاً على كل منها رقم، متناثرة على شبكة.",
+ rulesTitle:"القواعد",
+ about2:"استخدم «تراجع» للرجوع خطوة، و«تلميح» عندما تتعثر، و«تحقق» ليشير لك إلى أخطائك. لغز اليوم هو نفسه للجميع كل يوم — حافظ على سلسلة أيامك.",
+ dailyDone:"تم اليوم ✓",dailyTodo:"لغز واحد، نفسه للجميع اليوم",best:"الأفضل",newBest:"رقم قياسي جديد!",
+ tapNeighbour:"الآن اضغط على جزيرة مجاورة لبناء جسر.",cantCross:"هذا الجسر سيتقاطع مع جسر آخر.",notNeighbour:"لا يمكن وصل هاتين الجزيرتين مباشرة.",
+ noMistakes:"لا أخطاء حتى الآن. أكمل.",mistakes:"خطأ/أخطاء مظللة بالأحمر.",hintUsed:"تمت إضافة جسر لك.",nothingToHint:"لا شيء للتلميح — أنت على الطريق الصحيح.",
+ notConnected:"كل الأرقام تحققت، لكن الجزر ليست شبكة واحدة بعد.",overIsland:"جزيرة لديها جسور أكثر من اللازم.",
+ shareText:"حللت لغز جسور هاشي ({diff}) في {time}! 🌉",copied:"تم نسخ النتيجة.",player:"لاعب",
+ rank:"المركز",name:"الاسم",difficulty:"المستوى",date:"التاريخ",dailyLabel:"اليومي",puzzleNo:"لغز"}
+};
+var lang = "en";
+function t(k){ return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
+function diffName(d){ return t(d); }
+
+/* ============ Storage ============ */
+var store = {
+  get:function(k, d){ try{ var v = localStorage.getItem("hashi_"+k); return v===null? d : JSON.parse(v); }catch(e){ return d; } },
+  set:function(k, v){ try{ localStorage.setItem("hashi_"+k, JSON.stringify(v)); }catch(e){} }
+};
+lang = store.get("lang","en");
+var nick = store.get("nick","");
+var best = store.get("best",{});           // {easy: secs, ...}
+var solvedCount = store.get("solved",0);
+var lb = store.get("lb",[]);               // {nick, diff, time, date}
+var dailyInfo = store.get("daily",{last:"", streak:0, doneDate:""});
+
+/* ============ Pi SDK ============ */
+var piUser = null;
+function onIncompletePaymentFound(payment){ /* no payments in this game */ }
+try{
+  if (window.Pi){
+    Pi.init({version:"2.0"});
+    Pi.authenticate(["username"], onIncompletePaymentFound).then(function(auth){
+      piUser = auth && auth.user ? auth.user.username : null;
+      if (piUser){
+        document.getElementById("pi-user").textContent = "@"+piUser;
+        if (!nick){ nick = piUser; document.getElementById("nick").value = nick; store.set("nick", nick); }
+      }
+    }).catch(function(){ /* guest fallback */ });
+  }
+}catch(e){ /* guest fallback */ }
+
+/* ============ Helpers ============ */
+function $(id){ return document.getElementById(id); }
+function fmt(s){ s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+function todayStr(d){ d=d||new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function toast(msg){ var el=$("toast"); el.textContent=msg; el.classList.add("show"); setTimeout(function(){ el.classList.remove("show"); },2200); }
+function showScreen(id){
+  var screens=document.querySelectorAll(".screen");
+  for (var i=0;i<screens.length;i++) screens[i].classList.remove("active");
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+/* ============ Game state ============ */
+var G = null; // active game
+function coordKey(r,c){ return r+","+c; }
+function solKey(a,b){ var ka=coordKey(a[0],a[1]), kb=coordKey(b[0],b[1]); return ka<kb? ka+"-"+kb : kb+"-"+ka; }
+
+function buildGame(diff, idx, isDaily){
+  var p = PUZZLES[diff][idx];
+  var islands = p.isl.map(function(x,i){ return {i:i, r:x[0], c:x[1], n:x[2]}; });
+  var byCoord = {};
+  islands.forEach(function(x){ byCoord[coordKey(x.r,x.c)] = x; });
+  // neighbours: nearest island in each of 4 directions
+  var pairs = {}; // "i-j" -> {a,b}
+  islands.forEach(function(x){
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    dirs.forEach(function(d){
+      var r=x.r+d[0], c=x.c+d[1], found=null;
+      while(r>=0 && c>=0 && r<p.size && c<p.size){
+        if (byCoord[coordKey(r,c)]){ found=byCoord[coordKey(r,c)]; break; }
+        r+=d[0]; c+=d[1];
+      }
+      if (found){
+        var k = Math.min(x.i,found.i)+"-"+Math.max(x.i,found.i);
+        pairs[k]={a:islands[Math.min(x.i,found.i)], b:islands[Math.max(x.i,found.i)]};
+      }
+    });
+  });
+  // solution by index-pair key
+  var solIdx = {};
+  Object.keys(p.sol).forEach(function(k){
+    var parts=k.split("-"); var a=byCoord[parts[0]], b=byCoord[parts[1]];
+    solIdx[Math.min(a.i,b.i)+"-"+Math.max(a.i,b.i)] = p.sol[k];
+  });
+  return {
+    diff:diff, idx:idx, isDaily:!!isDaily, size:p.size, islands:islands, byCoord:byCoord,
+    pairs:pairs, solIdx:solIdx, bridges:{}, selected:-1, moves:0, undoStack:[],
+    seconds:0, timer:null, started:false, finished:false, mistakeKeys:{}, hintKey:null
+  };
+}
+
+function islandLoad(g, idx){
+  var s=0;
+  Object.keys(g.bridges).forEach(function(k){
+    var ab=k.split("-"); var a=+ab[0], b=+ab[1];
+    if (a===idx || b===idx) s+=g.bridges[k];
+  });
+  return s;
+}
+function segmentsCross(g, k1, k2){
+  var p1=g.pairs[k1], p2=g.pairs[k2]; if(!p1||!p2) return false;
+  var h1 = p1.a.r===p1.b.r, h2 = p2.a.r===p2.b.r;
+  if (h1===h2) return false;
+  var h = h1? p1:p2, v = h1? p2:p1;
+  var r=h.a.r, c=v.a.c;
+  return c>Math.min(h.a.c,h.b.c) && c<Math.max(h.a.c,h.b.c) && r>Math.min(v.a.r,v.b.r) && r<Math.max(v.a.r,v.b.r);
+}
+function pairKeyFor(g, i, j){ return Math.min(i,j)+"-"+Math.max(i,j); }
+function isBlocked(g, k){
+  return Object.keys(g.bridges).some(function(other){
+    return g.bridges[other]>0 && segmentsCross(g,k,other);
+  });
+}
+function connectedAll(g){
+  if (!g.islands.length) return false;
+  var adj={};
+  Object.keys(g.bridges).forEach(function(k){
+    if (g.bridges[k]>0){ var ab=k.split("-"); var a=+ab[0], b=+ab[1];
+      (adj[a]=adj[a]||[]).push(b); (adj[b]=adj[b]||[]).push(a); }
+  });
+  var seen={}, stack=[0]; seen[0]=true;
+  while(stack.length){ var u=stack.pop(); (adj[u]||[]).forEach(function(v){ if(!seen[v]){ seen[v]=true; stack.push(v); } }); }
+  return Object.keys(seen).length===g.islands.length;
+}
+function checkWin(g){
+  for (var i=0;i<g.islands.length;i++){ if (islandLoad(g,i)!==g.islands[i].n) return false; }
+  return connectedAll(g);
+}
+
+/* ============ Rendering ============ */
+var CELL=100, R_ISL=33;
+function renderBoard(){
+  if (!G) return;
+  var g=G, size=g.size*CELL;
+  var s='<svg viewBox="0 0 '+size+' '+size+'" role="application" aria-label="Hashi board">';
+  // faint grid dots
+  for (var r=0;r<g.size;r++) for (var c=0;c<g.size;c++){
+    s+='<circle cx="'+(c*CELL+50)+'" cy="'+(r*CELL+50)+'" r="2.5" fill="var(--line)"/>';
+  }
+  // bridges
+  Object.keys(g.bridges).forEach(function(k){
+    var n=g.bridges[k]; if(!n) return;
+    var p=g.pairs[k]; if(!p) return;
+    var bad = g.mistakeKeys[k];
+    var col = bad? "var(--bad)" : (g.hintKey===k? "var(--good)" : "var(--ink)");
+    var w = bad? 7:6;
+    var offs = n===1? [0] : [-9,9];
+    offs.forEach(function(o){
+      if (p.a.r===p.b.r) s+='<line x1="'+(p.a.c*CELL+50)+'" y1="'+(p.a.r*CELL+50+o)+'" x2="'+(p.b.c*CELL+50)+'" y2="'+(p.b.r*CELL+50+o)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+      else s+='<line x1="'+(p.a.c*CELL+50+o)+'" y1="'+(p.a.r*CELL+50)+'" x2="'+(p.b.c*CELL+50+o)+'" y2="'+(p.b.r*CELL+50)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+    });
+  });
+  // islands
+  g.islands.forEach(function(x){
+    var cx=x.c*CELL+50, cy=x.r*CELL+50;
+    var load=islandLoad(g,x.i);
+    var done = load===x.n, over = load>x.n;
+    var fill = over? "var(--bad-soft)" : done? "var(--good-soft)" : "var(--paper)";
+    var stroke = g.selected===x.i? "var(--accent)" : over? "var(--bad)" : done? "var(--good)" : "var(--ink)";
+    var sw = g.selected===x.i? 5 : 3;
+    s+='<g data-isl="'+x.i+'" style="cursor:pointer;">'
+      +'<circle cx="'+cx+'" cy="'+cy+'" r="47" fill="transparent"/>'
+      +'<circle cx="'+cx+'" cy="'+cy+'" r="'+R_ISL+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>'
+      +'<text class="island-txt" x="'+cx+'" y="'+(cy+9)+'" text-anchor="middle" font-size="30" fill="'+(over?"var(--bad)":"var(--ink)")+'">'+x.n+'</text>'
+      +'</g>';
+  });
+  s+='</svg>';
+  $("board").innerHTML=s;
+  var groups=$("board").querySelectorAll("[data-isl]");
+  for (var i=0;i<groups.length;i++){
+    groups[i].addEventListener("click", function(ev){
+      onIslandTap(+this.getAttribute("data-isl"));
+      ev.stopPropagation();
+    });
+  }
+  updateHud();
+}
+function updateHud(){
+  if (!G) return;
+  $("hud-time").textContent=fmt(G.seconds);
+  $("hud-moves").textContent=G.moves;
+  var left=0;
+  G.islands.forEach(function(x){ if (islandLoad(G,x.i)!==x.n) left++; });
+  $("hud-left").textContent=left;
+}
+function setMsg(txt, cls){
+  var m=$("game-msg"); m.textContent=txt||""; m.className="msg"+(cls?" "+cls:"");
+}
+
+/* ============ Game flow ============ */
+function startTimer(){
+  if (G.started) return; G.started=true;
+  G.timer=setInterval(function(){ G.seconds++; $("hud-time").textContent=fmt(G.seconds); },1000);
+}
+function stopTimer(){ if (G && G.timer){ clearInterval(G.timer); G.timer=null; } }
+
+function onIslandTap(i){
+  if (!G || G.finished) return;
+  if (G.selected===-1){ G.selected=i; setMsg(t("tapNeighbour")); renderBoard(); return; }
+  if (G.selected===i){ G.selected=-1; setMsg(""); renderBoard(); return; }
+  var a=G.selected, k=pairKeyFor(G,a,i);
+  if (!G.pairs[k]){ setMsg(t("notNeighbour"),"err"); G.selected=i; renderBoard(); return; }
+  var cur=G.bridges[k]||0;
+  var next=(cur+1)%3;
+  if (next>0 && isBlocked(G,k)){ setMsg(t("cantCross"),"err"); $("board-wrap").classList.remove("shake"); void $("board-wrap").offsetWidth; $("board-wrap").classList.add("shake"); G.selected=-1; renderBoard(); return; }
+  G.undoStack.push({k:k, prev:cur});
+  if (next===0) delete G.bridges[k]; else G.bridges[k]=next;
+  G.moves++; G.selected=-1; G.mistakeKeys={}; G.hintKey=null;
+  startTimer();
+  setMsg("");
+  renderBoard();
+  afterMove();
+}
+function afterMove(){
+  // gentle feedback if an island is overfilled
+  for (var i=0;i<G.islands.length;i++){ if (islandLoad(G,i)>G.islands[i].n){ setMsg(t("overIsland"),"err"); break; } }
+  if (checkWin(G)) onWin();
+}
+function onWin(){
+  G.finished=true; stopTimer();
+  var g=G, secs=g.seconds, d=g.diff;
+  var isNewBest=false;
+  if (!best[d] || secs<best[d]){ best[d]=secs; isNewBest=true; store.set("best",best); }
+  solvedCount++; store.set("solved",solvedCount);
+  var entryNick = nick || piUser || t("player");
+  lb.push({nick:entryNick, diff: g.isDaily? "daily" : d, time:secs, date:todayStr()});
+  lb.sort(function(a,b){ return a.time-b.time; }); lb=lb.slice(0,30); store.set("lb",lb);
+  if (g.isDaily){
+    var today=todayStr();
+    if (dailyInfo.doneDate!==today){
+      var y=new Date(); y.setDate(y.getDate()-1);
+      dailyInfo.streak = (dailyInfo.last===todayStr(y))? (dailyInfo.streak||0)+1 : 1;
+      dailyInfo.last=today; dailyInfo.doneDate=today; store.set("daily",dailyInfo);
+    }
+  }
+  $("res-time").textContent=fmt(secs);
+  $("res-detail").textContent=(g.isDaily? t("dailyLabel")+" · " : "")+diffName(d)+" · "+t("moves")+": "+g.moves;
+  $("res-best").textContent= isNewBest? t("newBest") : (best[d]? t("best")+": "+fmt(best[d]) : "");
+  G.lastWin={diff:d, time:secs, isDaily:g.isDaily};
+  setTimeout(function(){ showScreen("screen-result"); refreshHome(); }, 450);
+}
+
+/* ============ Controls ============ */
+$("btn-undo").addEventListener("click", function(){
+  if (!G || G.finished || !G.undoStack.length) return;
+  var last=G.undoStack.pop();
+  if (last.prev===0) delete G.bridges[last.k]; else G.bridges[last.k]=last.prev;
+  G.moves++; G.selected=-1; G.mistakeKeys={};
+  setMsg(""); renderBoard();
+});
+$("btn-restart").addEventListener("click", function(){
+  if (!G) return;
+  stopTimer();
+  var d=G.diff, idx=G.idx, dl=G.isDaily;
+  G=buildGame(d, idx, dl);
+  setMsg(""); renderBoard();
+});
+$("btn-new").addEventListener("click", function(){ if (G) startGame(G.diff, null, false); });
+$("btn-hint").addEventListener("click", function(){
+  if (!G || G.finished) return;
+  var keys=Object.keys(G.solIdx);
+  for (var i=0;i<keys.length;i++){
+    var k=keys[i], cur=G.bridges[k]||0;
+    if (cur<G.solIdx[k]){
+      if (isBlocked(G,k)) continue;
+      G.undoStack.push({k:k, prev:cur});
+      G.bridges[k]=cur+1; G.moves++; G.hintKey=k; G.mistakeKeys={};
+      startTimer(); setMsg(t("hintUsed"),"ok"); renderBoard(); afterMove(); return;
+    }
+  }
+  setMsg(t("nothingToHint"),"ok");
+});
+$("btn-check").addEventListener("click", function(){
+  if (!G || G.finished) return;
+  G.mistakeKeys={};
+  var count=0;
+  Object.keys(G.bridges).forEach(function(k){
+    var cur=G.bridges[k]||0, want=G.solIdx[k]||0;
+    if (cur>want){ G.mistakeKeys[k]=true; count++; }
+  });
+  // also flag overfilled islands via bridge highlight already; count message
+  if (count===0){
+    // numbers all met but not connected?
+    var allMet=true;
+    for (var i=0;i<G.islands.length;i++) if (islandLoad(G,i)!==G.islands[i].n) allMet=false;
+    if (allMet && !connectedAll(G)) setMsg(t("notConnected"),"err");
+    else setMsg(t("noMistakes"),"ok");
+  } else {
+    setMsg(count+" "+t("mistakes"),"err");
+  }
+  renderBoard();
+  setTimeout(function(){ if(G){ G.mistakeKeys={}; renderBoard(); } }, 2600);
+});
+$("game-back").addEventListener("click", function(){ stopTimer(); showScreen("screen-home"); refreshHome(); });
+
+function startGame(diff, idx, isDaily){
+  stopTimer();
+  if (idx===null || idx===undefined) idx=Math.floor(Math.random()*PUZZLES[diff].length);
+  G=buildGame(diff, idx, isDaily);
+  $("game-diff-label").textContent=(isDaily? t("dailyLabel")+" · ":"")+diffName(diff)+" · "+t("puzzleNo")+" "+(idx+1);
+  setMsg("");
+  showScreen("screen-game");
+  renderBoard();
+}
+function dailyPuzzle(){
+  var seed=0, s=todayStr();
+  for (var i=0;i<s.length;i++) seed=(seed*31 + s.charCodeAt(i))>>>0;
+  var pool=[];
+  ["easy","medium","hard"].forEach(function(d){ PUZZLES[d].forEach(function(p,i){ pool.push({d:d,i:i}); }); });
+  return pool[seed % pool.length];
+}
+$("daily-btn").addEventListener("click", function(){
+  var dp=dailyPuzzle(); startGame(dp.d, dp.i, true);
+});
+var diffBtns=document.querySelectorAll("[data-diff]");
+for (var i=0;i<diffBtns.length;i++){
+  diffBtns[i].addEventListener("click", function(){ startGame(this.getAttribute("data-diff"), null, false); });
+}
+$("btn-next").addEventListener("click", function(){
+  if (!G) { showScreen("screen-home"); return; }
+  if (G.isDaily){ var dp=dailyPuzzle(); startGame(dp.d, dp.i, true); }
+  else startGame(G.diff, (G.idx+1)%PUZZLES[G.diff].length, false);
+});
+$("btn-home2").addEventListener("click", function(){ showScreen("screen-home"); refreshHome(); });
+$("btn-share").addEventListener("click", function(){
+  if (!G || !G.lastWin) return;
+  var txt=t("shareText").replace("{diff}", diffName(G.lastWin.diff)).replace("{time}", fmt(G.lastWin.time));
+  if (navigator.share){ navigator.share({text:txt}).catch(function(){}); }
+  else if (navigator.clipboard){ navigator.clipboard.writeText(txt).then(function(){ toast(t("copied")); }).catch(function(){ toast(txt); }); }
+  else toast(txt);
+});
+
+/* ============ Leaderboard / Home ============ */
+function renderLb(){
+  var body=$("lb-body");
+  if (!lb.length){ body.innerHTML='<p class="empty-note">—</p>'; return; }
+  var rows=lb.slice(0,10).map(function(e,i){
+    var dlabel = e.diff==="daily"? t("dailyLabel") : diffName(e.diff);
+    return "<tr><td>"+(i+1)+"</td><td>"+escapeHtml(e.nick||t("player"))+"</td><td>"+dlabel+"</td><td>"+fmt(e.time)+"</td><td>"+e.date+"</td></tr>";
+  }).join("");
+  body.innerHTML='<table class="lb"><thead><tr><th>'+t("rank")+'</th><th>'+t("name")+'</th><th>'+t("difficulty")+'</th><th>'+t("time")+'</th><th>'+t("date")+'</th></tr></thead><tbody>'+rows+"</tbody></table>";
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
+function refreshHome(){
+  ["easy","medium","hard"].forEach(function(d){
+    $("best-"+d).textContent = best[d]? t("best")+" "+fmt(best[d]) : "";
+  });
+  $("stat-streak").textContent = dailyInfo.streak||0;
+  $("stat-solved").textContent = solvedCount;
+  var done = dailyInfo.doneDate===todayStr();
+  $("daily-state").textContent = done? t("dailyDone") : "";
+  $("daily-desc").textContent = t("dailyTodo");
+  renderLb();
+}
+$("go-leaderboard").addEventListener("click", function(){ renderLb(); showScreen("screen-leaderboard"); });
+$("go-about").addEventListener("click", function(){ showScreen("screen-about"); });
+var homeBtns=document.querySelectorAll("[data-home]");
+for (var j=0;j<homeBtns.length;j++) homeBtns[j].addEventListener("click", function(){ showScreen("screen-home"); refreshHome(); });
+$("nick").addEventListener("change", function(){ nick=this.value.trim().slice(0,16); store.set("nick", nick); });
+$("nick").value = nick || "";
+
+/* ============ Language ============ */
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang==="ar"? "rtl":"ltr";
+  $("lang-toggle").textContent = lang==="ar"? "English" : "العربية";
+  var els=document.querySelectorAll("[data-t]");
+  for (var i=0;i<els.length;i++){ els[i].textContent=t(els[i].getAttribute("data-t")); }
+  refreshHome();
+  if (G && $("screen-game").classList.contains("active")) renderBoard();
+}
+$("lang-toggle").addEventListener("click", function(){
+  lang = lang==="ar"? "en":"ar"; store.set("lang", lang); applyLang();
+});
+applyLang();
+refreshHome();
+</script>
+</body>
+</html>
